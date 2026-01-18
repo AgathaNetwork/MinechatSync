@@ -1,0 +1,4 @@
+name: MinechatSync
+version: '1.0'
+main: cn.org.agatha.minechatSync.MinechatSync
+api-version: '1.21'

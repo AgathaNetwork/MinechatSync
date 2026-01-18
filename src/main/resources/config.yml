@@ -1,0 +1,27 @@
+# MinechatSync configuration
+# Socket.IO backend endpoint (scheme + host + optional port). Example:
+#   http://localhost:3000
+#   https://example.com
+socket:
+  endpoint: "http://localhost:3000"
+  # Socket.IO server path used by mcSocket.js: new Server(server, { path: '/mc' })
+  # Keep it as "/mc" unless your backend changes.
+  path: "/mc"
+
+  # Extra settings
+  reconnection: true
+  reconnectionAttempts: 0        # 0 = infinite
+  reconnectionDelayMs: 1000
+  reconnectionDelayMaxMs: 5000
+  timeoutMs: 20000
+
+identity:
+  # Used to avoid echo loops when the backend re-broadcasts messages.
+  # Leave empty to auto-generate on first boot.
+  serverId: ""
+
+chat:
+  # Prefix for messages coming from Minechat into Minecraft.
+  inboundPrefix: "[Minechat] "
+  # If true: send messages even if they start with '/', i.e., commands (not recommended).
+  forwardCommands: false
