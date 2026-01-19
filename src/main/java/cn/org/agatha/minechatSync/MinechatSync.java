@@ -35,7 +35,7 @@ public final class MinechatSync extends JavaPlugin {
         bridge = new SocketIoBridge(this, endpoint, path, serverId, inboundPrefix);
         bridge.connect(reconnection, reconnectionAttempts, reconnectionDelayMs, reconnectionDelayMaxMs, timeoutMs);
 
-        Bukkit.getPluginManager().registerEvents(new ChatListener(bridge, forwardCommands), this);
+        Bukkit.getPluginManager().registerEvents(new ChatListener(this, bridge, forwardCommands), this);
 
         getLogger().info("MinechatSync enabled. endpoint=" + endpoint + " path=" + path);
     }

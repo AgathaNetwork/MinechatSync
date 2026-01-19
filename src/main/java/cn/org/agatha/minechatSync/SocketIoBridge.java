@@ -1,5 +1,6 @@
 package cn.org.agatha.minechatSync;
 
+import io.socket.client.Ack;
 import io.socket.client.IO;
 import io.socket.client.Socket;
 import org.bukkit.Bukkit;
@@ -10,6 +11,7 @@ import java.net.URI;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 
 /**
  * Socket.IO bridge for Minechat global chat.
@@ -112,13 +114,26 @@ public final class SocketIoBridge {
         return socket != null && socket.connected();
     }
 
-    public void sendMinecraftChat(UUID playerUuid, String playerName, String text) {
+    /**
+     * Emit a chat message to backend and wait for Socket.IO ack.
+     * The ack handler is invoked on Socket.IO thread (NOT Bukkit main thread).
+     */
+    public void sendMinecraftChatWithAck(UUID playerUuid, String playerName, String text, Consumer<JSONObject> ackHandler) {
         final Socket s = socket;
-        if (s == null || !s.connected()) return;
-        if (text == null) return;
+        if (s == null || !s.connected()) {
+            if (ackHandler != null) ackHandler.accept(null);
+            return;
+        }
+        if (text == null) {
+            if (ackHandler != null) ackHandler.accept(null);
+            return;
+        }
 
         final String trimmed = text.trim();
-        if (trimmed.isEmpty()) return;
+        if (trimmed.isEmpty()) {
+            if (ackHandler != null) ackHandler.accept(null);
+            return;
+        }
 
         final JSONObject payload = new JSONObject();
         payload.put("text", trimmed);
@@ -132,13 +147,37 @@ public final class SocketIoBridge {
         sender.put("name", playerName);
         payload.put("sender", sender);
 
-        // Best-effort unique id for dedupe on backend if needed.
         payload.put("mcMessageId", UUID.randomUUID().toString());
 
         try {
-            s.emit("mc.global.message", payload);
-        } catch (Exception ignored) {
+            // Socket.IO ack: backend calls ack({ ok, messageId, audit })
+            s.emit("mc.global.message", payload, new Ack() {
+                @Override
+                public void call(Object... ackArgs) {
+                    JSONObject ackObj = null;
+                    try {
+                        if (ackArgs != null && ackArgs.length > 0 && ackArgs[0] != null) {
+                            ackObj = toJson(ackArgs[0]);
+                        }
+                    } catch (Exception ignored) {
+                    }
+
+                    try {
+                        if (ackHandler != null) ackHandler.accept(ackObj);
+                    } catch (Exception ignored) {
+                    }
+                }
+            });
+        } catch (Exception e) {
+            if (ackHandler != null) ackHandler.accept(null);
         }
+    }
+
+    /**
+     * Fire-and-forget (no audit).
+     */
+    public void sendMinecraftChat(UUID playerUuid, String playerName, String text) {
+        sendMinecraftChatWithAck(playerUuid, playerName, text, null);
     }
 
     public void close() {
